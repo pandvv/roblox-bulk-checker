@@ -2212,6 +2212,32 @@ HTML_PAGE = r"""<!DOCTYPE html>
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
 
+
+    /* === Compact mobile-friendly result cards (override) === */
+    .cards-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)) !important; gap: 8px !important; }
+    .result-card { padding: 8px 10px !important; gap: 6px !important; border-radius: 11px !important; min-width: 0; overflow: hidden; box-shadow: none !important; }
+    .result-card:hover { transform: none !important; }
+    .result-card * { overflow-wrap: anywhere; word-break: break-word; }
+    .rc-top { flex-direction: column !important; gap: 4px !important; }
+    .rc-left { gap: 8px !important; align-items: center !important; }
+    .rc-avatar, .rc-avatar-empty { width: 40px !important; height: 40px !important; border-radius: 9px !important; }
+    .rc-info { gap: 1px !important; }
+    .rc-title-row { gap: 5px !important; }
+    .rc-display-name { font-size: 0.86rem !important; }
+    .rc-sub { font-size: 0.72rem !important; gap: 4px !important; }
+    .rc-u2-badge { font-size: 0.68rem !important; padding: 1px 6px !important; white-space: normal; }
+    .result-card .badge { font-size: 0.64rem !important; padding: 1px 6px !important; }
+    .rc-right { flex-direction: row !important; flex-wrap: wrap; align-items: center !important; text-align: left !important; gap: 2px 10px !important; }
+    .rc-rap { font-size: 0.76rem !important; }
+    .rc-lims, .rc-created { font-size: 0.7rem !important; }
+    .rc-meta-grid { grid-template-columns: 1fr 1fr !important; gap: 4px 8px !important; padding: 6px 8px !important; font-size: 0.7rem !important; border-radius: 8px !important; }
+    .rc-meta-item { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+    .rc-meta-lbl { font-size: 0.64rem !important; }
+    .rc-meta-val { flex-wrap: wrap; }
+    .rc-divider { display: none !important; }
+    .rc-actions { grid-template-columns: 1fr 1fr !important; gap: 6px !important; }
+    .rc-actions .btn { width: 100%; padding: 5px 6px !important; font-size: 0.7rem !important; min-height: 0 !important; line-height: 1.2; }
+
   </style>
 </head>
 <body>
@@ -3672,9 +3698,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
       btnExportCsv.addEventListener("click", exportCsv);
 
       btnCopyAllResults.addEventListener("click", () => {
-        if (currentRows.length === 0 || !navigator.clipboard) return;
+        if (currentRows.length === 0) return;
         const text = currentRows.map((r) => `${r.roblox_username || r.input_username}:${r.username2 || ""}:${r.ip_address || ""}:${r.roblox_status}:${r.country || "-"}`).join("\n");
-        navigator.clipboard.writeText(text).then(() => showToast("Berhasil disalin!", "copy")).catch(() => {});
+        copyToClipboard(text);
       });
 
       btnClearResults.addEventListener("click", () => {
@@ -3701,11 +3727,33 @@ HTML_PAGE = r"""<!DOCTYPE html>
         el.addEventListener("change", () => { currentPage = 1; renderResults(); });
       });
 
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        let ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
       function copyToClipboard(text) {
-        if (!text || !navigator.clipboard) return;
-        navigator.clipboard.writeText(text).then(() => {
-          showToast("Berhasil disalin!", "copy");
-        }).catch(() => {});
+        if (!text) return;
+        const onOk = () => showToast("Berhasil disalin!", "copy");
+        const onFail = () => {
+          if (fallbackCopy(text)) onOk();
+          else showToast("Gagal menyalin", "error");
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(onOk).catch(onFail);
+        } else {
+          onFail();
+        }
       }
 
       function handleResultClick(ev) {
